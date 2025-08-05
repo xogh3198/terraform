@@ -1,16 +1,15 @@
 provider  "aws" {
   region = "ap-northeast-2" 
 }
-
 resource "aws_launch_configuration" "example" {
     image_id      = "ami-08943a151bd468f4e" 
     instance_type = "t3.micro"
     security_groups = [aws_security_group.instance.id]
-    user_data = <<-EOF
-      #!/bin/bash
-      echo "hello world" > index.html
-      nohup busybox httpd -f -p ${var.server_port} &
-      EOF
+    user_data = templatefile("${path.module}/user-data.sh", {
+      server_port = var.server_port
+      db_address = data.terraform_remote_state.db.outputs.address
+      db_port = data.terraform_remote_state.db.outputs.port
+    })
     lifecycle {
       create_before_destroy = true
     }    
@@ -30,7 +29,7 @@ resource "aws_autoscaling_group" "example" {
 }
 
 resource "aws_security_group" "alb" {
-    name = "terraform-example-alb"
+    name = "${var.cluster_name}-alb"
     ingress {
       from_port = 80
       to_port = 80
@@ -134,6 +133,14 @@ output "public_ip" {
 }
 */
 
+data "terraform_remote_state" "db" {
+ backend = "s3"
+ config = {
+ bucket = var.db_remote_state_bucket
+ key = var.db_remote_state_key
+ region = "ap-northeast-2"
+ }
+}
 
 
 
